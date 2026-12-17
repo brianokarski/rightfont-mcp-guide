@@ -38,11 +38,12 @@ byte-identical files under 12 different names).
 
 ### 2. Find what isn't loaded
 The real discovery is usually outside the font manager. In our case **10,284 fonts** sat
-in an `**UNINSTALLED/00-Foundries` folder that no font manager had ever indexed - more
-than the entire loaded library.
+in a single archive folder that no font manager had ever indexed, more than the entire
+loaded library. Look for folders named like old backups, or anything prefixed to sort to
+the top or bottom of a directory listing.
 
 ```bash
-find ~/Dropbox -type f \( -iname '*.otf' -o -iname '*.ttf' \) | wc -l
+find ~ -type f \( -iname '*.otf' -o -iname '*.ttf' \) | wc -l
 ```
 
 Also check for `.rightfontlibrary` bundles on disk that aren't in the sidebar. **Some
@@ -54,7 +55,7 @@ folders. Importing the bundle is a no-op; import the folder instead.
 create_library({ name: "STUDIO", location: "/Users/you/RightFont/Libraries" })
 ```
 A font library is thousands of small files with a constantly-rewritten journal. That is a
-worst case for Dropbox/iCloud. In this library, sync had produced 13 conflict copies of a
+worst case for Dropbox/iCloud. In one case sync had produced 13 conflict copies of a
 manifest and left 30,617 files as online-only placeholders. Keep the live library local
 and sync **snapshots** instead.
 

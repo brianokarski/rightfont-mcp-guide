@@ -45,8 +45,8 @@ prompt than browsing. See `foundries.json`.
 One drop zone, no thinking required:
 
 ```
-Fonts/_INTAKE/            ← everything lands here: zips, folders, loose files
-Fonts/_INTAKE/_unzipped/  ← staging
+fonts/_INTAKE/            ← everything lands here: zips, folders, loose files
+fonts/_INTAKE/_unzipped/  ← staging
 ```
 
 The rule is that `_INTAKE` should be **empty most of the time**. If it isn't, there's work
@@ -56,14 +56,14 @@ to do. A folder that's always empty is a to-do list you can see from across the 
 
 ```bash
 # unzip everything, preserving structure
-cd Fonts/_INTAKE
+cd fonts/_INTAKE
 for z in *.zip; do ditto -x -k "$z" "_unzipped/${z%.zip}"; done
 ```
 
 ```js
 import_fonts({
   library: "STUDIO",
-  paths: ["/…/Fonts/_INTAKE"],
+  paths: ["/path/to/fonts/_INTAKE"],
   include_subfolders: true,
   create_sets_from_folders: false,
   font_set: "Intake/2026-12"            // dated bucket

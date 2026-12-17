@@ -161,3 +161,46 @@ Naive family-name matching concludes you don't own the full version when you do.
 A source set of 193 "fonts" became 127. Not data loss - the original held 66 duplicate-format
 rows of the same identities. Compare **distinct PostScript names**, not row counts, or
 you'll chase phantom losses. We did.
+
+---
+
+## 12. If the importer rejects another app's backup, read its database directly
+
+`find_other_apps({ backup })` and `import_from_other_apps({ backup })` are the supported
+way to read a FontExplorer X backup. They can fail on older backups:
+
+```
+{"error":"That file isn't a FontExplorer X backup, or it is damaged (or the disk is full)."}
+```
+
+Same error for the `.fexbackup` file and for its unpacked folder. But a `.fexbackup` is
+just a zip, and inside it is a plain SQLite database:
+
+```bash
+ditto -x -k backup.fexbackup /tmp/fex
+sqlite3 /tmp/fex/FontDatabase.db ".tables"
+```
+
+The organization lives in two tables:
+
+| Table | What |
+| ----- | ---- |
+| `sourceItems` | the sets: `serialID`, `title`, `parentSerialID`, `type` (7 = user set) |
+| `setContainers` | membership: `serialID` to `containerID` |
+| `containers` | the fonts: `path`, `familyName`, `designer`, `manufacturer`, `version` |
+
+```sql
+SELECT s.title, COUNT(sc.containerID) AS n
+FROM sourceItems s
+LEFT JOIN setContainers sc ON sc.serialID = s.serialID
+WHERE TRIM(COALESCE(s.title,'')) <> ''
+GROUP BY s.serialID HAVING n > 0 ORDER BY n DESC;
+```
+
+This recovered roughly 230 hand-made sets from a ten-year-old backup that the supported
+importer would not open. Worth trying before writing off an old library: the curation is
+usually the valuable part, not the font files, and it's often sitting in a readable
+database.
+
+The same logic applies to RightFont's own older-format libraries, where sets are JSON
+(not plist) at `metadata/fontlists/*`, resolving to font records in `metadata/fonts/*`.
