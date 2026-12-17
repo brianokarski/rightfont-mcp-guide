@@ -123,6 +123,7 @@ could see them. Deduplication removed ~8,000 redundant copies along the way.
 
 | File | What |
 | ---- | ---- |
+| [WORKFLOW.md](WORKFLOW.md) | The ongoing pipeline: discover, capture, intake, triage. What to do after the migration. |
 | [RULES.md](RULES.md) | Hard rules for destructive operations. Read before deleting anything. |
 | [GOTCHAS.md](GOTCHAS.md) | Undocumented API behavior that will bite you. |
 | [foundries.json](foundries.json) | ~116 foundries with query strings, era, confidence. |
