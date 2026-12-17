@@ -1,38 +1,121 @@
 # Organizing a large font library with RightFont + MCP
 
-A repeatable process for turning several messy, overlapping font libraries into one
-clean, tagged, deduplicated library, driven through the RightFont MCP server.
+A repeatable process for turning several messy, overlapping font libraries into one clean,
+tagged, deduplicated library, driven through the RightFont MCP server.
 
-Written after doing it on a library of roughly 25,000 fonts. The gotchas are
-reproducible; the structure is an opinion that worked.
+Written after doing it on a library of roughly 25,000 fonts. The gotchas are reproducible;
+the taxonomy is an opinion that worked.
+
+**Decide the structure first.** Most font-library cleanups fail because they start by
+moving files around and only discover the shape at the end. The shape is the easy part and
+it's worth settling before anything is touched, because every later decision resolves to
+"where does this go" and you want a one-word answer.
 
 ---
 
-## The short version
+# Part 1: The structure
+
+## The one rule that drives everything
+
+> **Sets are where a font lives.** One place, chosen by a human.
+> **Tags are what a font is.** Many, applied by machine.
+
+That single distinction decides every "should this be a folder?" argument you'll have.
+
+A font has exactly one home: it's a pick, or it belongs to a client job, or it's waiting to
+be sorted. A font has any number of attributes: who made it, what era, whether it's a trial,
+how you got it. Attributes are tags. Always.
+
+The failure mode is making folders out of attributes. Build a folder per foundry and you've
+committed to maintaining it by hand forever, and it will be wrong within a month, because
+the next import won't know your folders exist. Metadata-driven tags re-derive themselves
+every time you run them.
+
+**Test when unsure:** *could a machine work this out from the font file?* If yes, it's a
+tag. If it needs taste or context, it's a set.
+
+## The sets
+
+```
+★ Picks        the fonts you actually reach for
+Projects       client work, one set per job
+Themes         vibe-based groupings
+Trials         trial-only material
+Intake         new arrivals, dated, awaiting triage
+Inbox          migration backlog, temporary
+```
+
+| Set | Job | Should be |
+| --- | --- | --------- |
+| **★ Picks** | Your real working set. The answer to "what do I actually use?" | Small. If it has 2,000 fonts it isn't picks. |
+| **Projects** | One subset per client or job, so a project's type is reproducible later. | As many as you have jobs |
+| **Themes** | Groupings by feel rather than function: Cowboy, Pattern, Drawn. | Loose, optional |
+| **Trials** | Trial and unlicensed material kept deliberately, not accidentally. | Reviewed yearly |
+| **Intake** | Where new fonts land, in dated buckets (`2026-12`). | Near-empty |
+| **Inbox** | Holds the pre-existing mess during migration. | Shrinking to zero, then deleted |
+
+**`Inbox` and `Intake` are different things and must not merge.** `Inbox` is a one-time
+backlog with an end state: empty, then gone. `Intake` is permanent and should always be
+nearly empty. Collapse them into one pile and you've rebuilt the problem you started with,
+because there's no longer any difference between "old mess" and "arrived yesterday".
+
+During migration, mirror your existing disk folders as sets inside `Inbox`. Not because
+that structure is good, but because it makes the import auditable: you can see where every
+font came from, and work through it folder by folder instead of facing 20,000 loose fonts.
+
+## The tags
+
+| Axis | Values | Derived from |
+| ---- | ------ | ------------ |
+| `Foundry/<name>` | one per foundry | font metadata (`foundry`, `manufacturer`) |
+| `Era/` | `New-Wave`, `Classic` | a curated foundry list |
+| `Status/` | `Trial-only`, `Untriaged` | family name plus whether a full version exists |
+| `Source/` | `Gift`, `Purchased`, `Free`, `Trial` | you, at intake |
+
+`Foundry/` is the one that makes a large library navigable. "Show me everything by Klim"
+is the question you actually ask, and it cuts across every folder, library and decade the
+fonts arrived through.
+
+`Era/` is deliberately a separate axis from `Foundry/`, because they answer different
+questions. A foundry founded in 2004 can ship new work constantly; one founded in 2017 can
+sell revivals. Keeping them independent lets you ask for new work from established houses,
+or everything from the new guard, by intersecting two tags.
+
+`Status/Trial-only` earns its place: it marks fonts where a trial is the only copy you
+have, so you know there's a license gate before the work starts rather than after.
+
+## What this gives you
+
+Three questions answerable in one click, which is the whole point:
+
+- *What do I actually use?* → `★ Picks`
+- *What do I own by this foundry?* → `Foundry/<name>`
+- *What's waiting on me?* → `Intake`, `Status/Untriaged`
+
+And one question answerable from the same foundry list, by looking at the **zero hits**:
+*what don't I own?* That's a better prompt for buying than browsing.
+
+---
+
+# Part 2: Getting there
 
 Don't merge libraries. **Create a new empty one and import everything into it.**
 `import_fonts` deduplicates by content hash, so the merge happens for free.
 
-Then, in this order:
-
 ```
-1  measure            families, not fonts
-2  find what's hidden  sources no font manager has indexed
-3  create the target   outside any sync folder
-4  import              in order of trust, first import wins
-5  rebuild sets        by reference, never by re-importing
-6  tag attributes      foundry, era, license status
-7  dedupe              glyph count first
-8  retire the old      sidebar only, keep the files
-9  snapshot            ditto, not zip
+1  measure             families, not fonts
+2  find what's hidden   sources no font manager has indexed
+3  create the target    outside any sync folder
+4  import               in order of trust, first import wins
+5  rebuild sets         by reference, never by re-importing
+6  tag attributes       foundry, era, license status
+7  dedupe               glyph count first
+8  retire the old       sidebar only, keep the files
+9  snapshot             ditto, not zip
 ```
 
 Order matters. Dedupe before the sets exist and you can't tell which copy something
 depends on, so you'll do it twice.
-
----
-
-## The process
 
 ### 1. Measure
 
@@ -56,8 +139,7 @@ find ~ -type f \( -iname '*.otf' -o -iname '*.ttf' \) | wc -l
 ```
 
 Also look for library bundles on disk that aren't in the sidebar. **Some contain no font
-files at all** and only reference fonts elsewhere; importing the bundle is a no-op. Check
-before assuming:
+files at all** and only reference fonts elsewhere; importing the bundle is a no-op:
 
 ```bash
 find "X.rightfontlibrary" -iname '*.otf' -o -iname '*.ttf' | wc -l   # 0 = reference library
@@ -106,13 +188,6 @@ counts, or you'll chase losses that never happened.
 
 ### 6. Tag attributes
 
-> **Sets = where a font lives.** One place, chosen by hand.
-> **Tags = what a font is.** Many, applied by machine.
-
-Foundry, era, license status and source are attributes, so they're tags. Build a folder per
-foundry and you've committed to maintaining it by hand forever, and it will be wrong
-within a month. Derive tags from metadata instead:
-
 ```js
 search_fonts({ foundry: "Dinamo", library: "STUDIO", families: true })
 tag_fonts({ font_refs: [...], tag: "Foundry/ABC Dinamo" })
@@ -120,9 +195,7 @@ tag_fonts({ font_refs: [...], tag: "Era/New-Wave" })
 ```
 
 `foundries.json` is a starting list of ~116 foundries with query strings, country,
-approximate founding year and a confidence field. It answers two questions from one pass:
-what you own, and from the zero hits, **what you don't** - which is a more useful prompt
-for buying than browsing.
+approximate founding year and a confidence field.
 
 ### 7. Dedupe
 
@@ -134,8 +207,8 @@ alone can't tell them apart.
 
 Remove them from the sidebar; **don't delete the files**. Most "duplicate" and "version
 conflict" warnings are a new library arguing with the stale ones still loaded beside it.
-Removing them from the sidebar clears those warnings without deleting a single font, and
-keeps a complete fallback until the new library has proven itself.
+Removing them clears those warnings without deleting a single font, and keeps a complete
+fallback until the new library has proven itself.
 
 ### 9. Snapshot
 
@@ -146,30 +219,6 @@ ditto -c -k --sequesterRsrc --keepParent STUDIO.rightfont STUDIO-YYYY-MM-DD.zip
 **Not `zip`.** Classic Mac Type 1 fonts store their data in the resource fork, which `zip`
 silently drops, producing an archive full of empty fonts. Verify by extracting one and
 checking `..namedfork/rsrc` is non-zero.
-
----
-
-## The structure
-
-```
-★ Picks        hand-made, small, the fonts you actually reach for
-Projects       client work, one set per job
-Themes         vibe-based groupings
-Trials         trial-only material
-Intake         new arrivals, dated, awaiting triage
-Inbox          migration backlog - temporary, shrink it to nothing and delete it
-```
-
-| Tag axis | Purpose |
-| -------- | ------- |
-| `Foundry/<name>` | who made it |
-| `Era/New-Wave`, `Era/Classic` | contemporary indie vs established |
-| `Status/Trial-only` | a trial with no full version owned: a license gate |
-| `Source/Gift`, `/Purchased`, `/Free` | how you got it |
-
-`Inbox` is deliberately temporary: it holds the pre-existing mess during migration.
-`Intake` is permanent and should stay near-empty. Keeping them separate is what stops the
-backlog and the new arrivals blurring into one pile again.
 
 ---
 
