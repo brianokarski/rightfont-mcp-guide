@@ -11,6 +11,8 @@ moving files around and only discover the shape at the end. The shape is the eas
 it's worth settling before anything is touched, because every later decision resolves to
 "where does this go" and you want a one-word answer.
 
+![The target structure: sets for where a font lives, tags for what it is](structure.svg)
+
 ---
 
 # Part 1: The structure
