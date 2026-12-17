@@ -121,15 +121,71 @@ depends on, so you'll do it twice.
 
 ### 1. Measure
 
+There are two measurements and they disagree: what the font manager thinks you have, and
+what is actually on disk. **The gap between them is the interesting part**, and most of the
+nasty surprises in this process are hiding in it.
+
+**From the font manager**
+
 ```js
-list_libraries()
-get_font_health({ limit: 3000 })
-search_fonts({ families: true, limit: 1 })   // .total
+list_libraries()                              // how many, and which are stale
+search_fonts({ families: true, limit: 1 })    // .total  <- the number that matters
+search_fonts({ limit: 1 })                    // .total  fonts, for the ratio
+get_font_health({ limit: 3000 })              // group by .kind
 ```
 
 Count **families**, not fonts. Font counts are inflated by the same typeface in multiple
-formats, and by variable fonts shipped once per named instance. One typeface can appear as
-a dozen byte-identical files under a dozen names.
+formats and by variable fonts shipped once per named instance; one typeface can appear as
+a dozen byte-identical files under a dozen names. A fonts-to-families ratio much above ~3
+means you have a duplicate problem, not a big collection.
+
+For health, record the split by `kind`, then check **what each conflict is between**. A
+large share are usually one library arguing with another stale one still loaded, not a
+problem inside any single library. That number collapses on its own at step 8, so don't
+plan work around it.
+
+**From disk** (cheap, and catches things the API will not tell you)
+
+```bash
+# format census - decides your dedupe policy and your backup method
+for e in otf ttf ttc woff woff2 dfont pfb; do
+  printf "%-6s %s\n" ".$e" "$(find "$LIB" -iname "*.$e" | wc -l)"; done
+find "$LIB" -type f ! -name "*.*" | wc -l        # extension-less: classic Mac suitcases
+
+# sync placeholders: cloud files that look present but hold no bytes
+find "$SRC" -type f -size 0 \( -iname '*.otf' -o -iname '*.ttf' \) | wc -l
+
+# archives the importer cannot read into
+find "$SRC" -iname "*.zip" | wc -l
+```
+
+Three things this surfaces that nothing else will:
+
+- **Classic Mac Type 1 fonts** store their data in the resource fork, so the data fork is 0
+  bytes. They look like empty files to every ordinary check. If you have them, `zip` will
+  silently destroy your backups and you must use `ditto --sequesterRsrc` (step 9). Confirm
+  with `stat -f %z "$f/..namedfork/rsrc"`.
+- **Cloud placeholders** are genuinely empty. Distinguish them from the above before
+  concluding anything is missing, and hydrate before importing or you'll import nothing.
+- **Zip archives** are invisible to `import_fonts`, which does not read inside them.
+
+**Size the duplicate problem**
+
+Page every font once and group by PostScript name. This is the number that tells you how
+much of the library is redundant, and it's worth having before you start rather than
+discovering it at step 7:
+
+```js
+const byName = {};
+rows.forEach(f => (byName[f.postscript_name] ||= []).push(f));
+const dupes = Object.values(byName).filter(v => v.length > 1);
+// dupes.length               distinct typefaces with more than one copy
+// sum(v.length - 1)          redundant copies
+```
+
+**What not to measure yet:** per-font glyph counts. They're the right signal for *choosing*
+between duplicates (step 7), but they cost one `get_font_info` call per font, so sample a
+hundred for a feel and defer the full pass until you actually need it.
 
 ### 2. Find what isn't loaded
 
