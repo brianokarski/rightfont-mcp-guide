@@ -1,7 +1,7 @@
 # Undocumented behavior that will bite you
 
-All observed on RightFont with its MCP server, December 2026. Each one cost real time or
-nearly caused data loss.
+All observed on RightFont with its MCP server, December 2026, on a library of roughly
+25,000 fonts. Each one cost real time or nearly caused data loss.
 
 ---
 
@@ -24,9 +24,8 @@ rows**, so the safe page size changes with row width:
 - as few as **20 family rows** can fail, because `families: true` rows carry a
   `style_names` array and one family with 200 styles blows the budget alone
 
-**Consequences:** any loop that treats a short page as "end of data" under-reports
-silently. This produced a phantom "130 missing fonts" report, a set populated with 127 of
-193 fonts, and three contradictory answers to the same query.
+**Consequence:** any loop that treats a short page as "end of data" under-reports silently,
+and the same query can return different answers on different runs.
 
 **Fix:** read `total` first, page small, halve on empty, and keep going until you have
 `total` distinct refs. See [scripts/reliable-pager.js](scripts/reliable-pager.js).
@@ -64,7 +63,7 @@ Also: derived style names inherit source naming quirks. `Phosphor-Bold` merged u
 Destructive calls queue a confirmation sheet. Fire more than ~100 within a few seconds and
 **the earlier ones are silently dropped** - no error, no warning.
 
-We issued 725 `delete_font_set` calls; 100 survived, 625 vanished.
+Issuing 725 `delete_font_set` calls left 100 pending; the other 625 vanished.
 
 **Fix:** batch into tools that accept many refs at once. `remove_fonts({ font_refs: [...] })`
 takes thousands in a single call and produces one confirmation.
@@ -76,8 +75,7 @@ takes thousands in a single call and produces one confirmation.
 A parent set whose fonts live in its children keeps **zero** fonts once the children are
 deleted. The fonts stay in the library, but the parent is empty.
 
-We pruned 2,787 nested sets and emptied 19 foundry sets as a side effect
-(Linotype 2,622 → 0).
+Pruning a deep set tree can empty every parent above it without warning.
 
 **Fix:** repopulate the parent before or after, e.g. re-import the folder targeting the
 parent set - then dedupe again, because that reimport brings copies back.
@@ -103,7 +101,7 @@ stat -f %z "$f"                    # 0
 stat -f %z "$f/..namedfork/rsrc"   # 28885   ← the actual font
 ```
 
-We had 11,111 of these. They are fine.
+A library can hold thousands of these. They are fine.
 
 **Two consequences:**
 - Don't use data-fork size to detect sync placeholders. Check the resource fork too.
@@ -132,10 +130,10 @@ Their set structure is still worth reading - membership is UUID lists in
 
 ## 9. "Duplicate" and "version conflict" mean less than they sound
 
-Of 100 sampled `version_conflict` groups, only **38 had genuinely different version
-strings**. The rest were the same build in multiple files. And a large share of warnings
-were a library arguing with *other loaded libraries* - retiring four stale libraries took
-critical issues from **244 to 0** without deleting a single font.
+In one sample of 100 `version_conflict` groups, only 38 had genuinely different version
+strings; the rest were the same build in multiple files. A large share of warnings are
+simply a new library arguing with stale ones still loaded beside it, and retiring those
+clears the warnings without deleting anything.
 
 Check what the conflict is actually *between* before acting on the count.
 
@@ -158,9 +156,9 @@ Naive family-name matching concludes you don't own the full version when you do.
 
 ## 11. Set counts legitimately shrink on migration
 
-A source set of 193 "fonts" became 127. Not data loss - the original held 66 duplicate-format
-rows of the same identities. Compare **distinct PostScript names**, not row counts, or
-you'll chase phantom losses. We did.
+A source set of 193 "fonts" can become 127 with nothing lost: the original held 66
+duplicate-format rows of the same identities. Compare **distinct PostScript names**, not
+row counts, or you will chase phantom losses.
 
 ---
 
@@ -197,10 +195,8 @@ WHERE TRIM(COALESCE(s.title,'')) <> ''
 GROUP BY s.serialID HAVING n > 0 ORDER BY n DESC;
 ```
 
-This recovered roughly 230 hand-made sets from a ten-year-old backup that the supported
-importer would not open. Worth trying before writing off an old library: the curation is
-usually the valuable part, not the font files, and it's often sitting in a readable
-database.
+Worth trying before writing off an old library: the curation is usually the valuable part,
+not the font files, and it is often sitting in a readable database.
 
 The same logic applies to RightFont's own older-format libraries, where sets are JSON
 (not plist) at `metadata/fontlists/*`, resolving to font records in `metadata/fonts/*`.

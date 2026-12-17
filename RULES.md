@@ -13,8 +13,7 @@ Don't group it, don't guess, don't "probably".
 const key = `${o.family}|${o.style}|${o.glyph_count}|${o.version}`;   // ☠️
 ```
 Fonts with unparseable metadata all collapse into `undefined|undefined|0|` and look like
-copies **of each other**. In our run this queued 4 unrelated fonts for deletion. Filter
-first, then group:
+copies **of each other**. This can queue unrelated fonts for deletion. Filter first, then group:
 ```js
 const good = rows.filter(o => o.family && o.glyph_count != null);
 ```
@@ -40,15 +39,14 @@ the wrong one means text silently falls back to another face.
 ### 5. Curated-set membership PROTECTS, never PROMOTES
 It's tempting to keep the copy a set already references, so the set doesn't lose a member.
 But if you let that outrank quality, webfonts in a "Web Fonts" set will beat the real
-desktop OTFs. That's exactly what happened: **2,103 OTFs queued for deletion in favour of
-`.woff` files.**
+desktop OTFs. Get this backwards and you will queue thousands of real OTFs for deletion in favor of
+`.woff` files.
 
 Membership may only veto a removal. Quality decides the keeper. If the keeper isn't the
 set's member, add it to the set afterwards.
 
 ### 6. Build sets by reference, never by re-importing a folder
-`import_fonts` targeting a set will re-add duplicates you already removed. We silently
-resurrected **1,830 fonts** this way. Use `add_fonts_to_font_set` with refs.
+`import_fonts` targeting a set will re-add duplicates you already removed. This silently resurrects fonts you already removed. Use `add_fonts_to_font_set` with refs.
 
 ### 7. Export before removing anything you might want as a file
 Webfonts, trials, odd formats - `export_fonts` to a plain folder first, verify the files
@@ -56,8 +54,7 @@ are real and non-zero, *then* remove from the library.
 
 ### 8. Leave system and Adobe Fonts overlaps alone
 Use the font manager's **Ignore**, not Trash. Subscription fonts aren't yours to delete,
-and your copy is sometimes the better one (we found Hobeaux-Black 478g vs Adobe's 474g,
-PlantinMTPro v1.007 vs Adobe's v1.000).
+and your copy is sometimes the better one (a local copy is sometimes newer or has more glyphs than the subscription one).
 
 ### 9. Structure first, dedupe second
 Dedupe before the sets exist and you can't tell which copy something depends on. Build the
